@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+<title>Voice Club | অ্যাডমিন প্যানেলে আপগ্রেডেড ইউজার ম্যানেজমেন্ট</title>
+<!-- Firebase SDKs -->
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
+<style>
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  font-family: 'Segoe UI', 'Poppins', system-ui, sans-serif;
+}
+body {
+  background: #0a0c12;
+  color: #f0f3fa;
+  padding-bottom: 30px;
+}
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: #1e232e; border-radius: 10px; }
+::-webkit-scrollbar-thumb { background: #7ED957; border-radius: 10px; }
+
+/* ইউজার প্যানেল স্টাইল */
+.user-panel {
+  max-width: 600px;
+  margin: 20px auto;
+}
+.club-card {
+  width: 94%;
+  max-width: 600px;
+  margin: 0 auto 20px auto;
+  background: linear-gradient(145deg, #141d2b, #0a111c);
+  border-radius: 36px;
+  padding: 22px 20px;
+  box-shadow: 0 20px 35px -10px rgba(0,0,0,0.6);
+  border: 1px solid rgba(126, 217, 87, 0.4);
+}
+.club-header {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.club-header img {
+  width: 85px;
+  height: 85px;
+  border-radius: 28px;
+  border: 3px solid #7ED957;
+  object-fit: cover;
+  background: #101214;
+}
+.club-info h2 {
+  font-size: 1.8rem;
+  font-weight: 800;
+  background: linear-gradient(135deg, #fff, #c8ff9e);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.club-info p {
+  font-size: 0.85rem;
+  opacity: 0.85;
+  margin-top: 4px;
+}
+.children-section {
+  margin-top: 28px;
+  background: rgba(0,0,0,0.25);
+  border-radius: 28px;
+  padding: 15px 12px;
+}
+.children-section h3 {
+  font-size: 1.2rem;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.children-icons {
+  display: flex;
+  gap: 14px;
+  overflow-x: auto;
+  padding-bottom: 8px;
+}
+.children-icons img {
+  width: 65px;
+  height: 65px;
+  border-radius: 50%;
+  border: 2px solid #ffd966;
+  object-fit: cover;
+  background: #262e3e;
+}
+.users-list {
+  width: 94%;
+  max-width: 600px;
+  margin: 16px auto;
+  background: #0f131e;
+  border-radius: 32px;
+  padding: 12px;
+  box-shadow: 0 10px 22px rgba(0,0,0,0.4);
+}
+.user-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 16px;
+  margin: 10px 0;
+  background: #151e2a;
+  border-radius: 28px;
+  transition: all 0.2s;
+  cursor: pointer;
+}
+.user-card:hover { background: #1f2a3a; transform: translateX(5px); }
+.user-card img {
+  width: 55px;
+  height: 55px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid #5a9e3c;
+}
+.user-info .user-name {
+  font-size: 1.2rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.king-name {
+  font-size: 1.35rem;
+  font-weight: 900;
+  background: linear-gradient(90deg, #D6C34A, #A8C84A, #7ED957);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  display: inline-block;
+  letter-spacing: 0.3px;
+  text-shadow: 0 0 10px rgba(168, 200, 74, 0.5);
+  animation: kingGlow 2s infinite alternate;
+}
+@keyframes kingGlow {
+  0% { text-shadow: 0 0 2px rgba(214, 195, 74, 0.3); }
+  100% { text-shadow: 0 0 12px rgba(126, 217, 87, 0.6); }
+}
+.user-info .user-time {
+  font-size: 0.7rem;
+  background: #1f2f3f;
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 30px;
+  margin-top: 6px;
+  color: #bbd9ff;
+}
+.empty-msg { text-align: center; padding: 32px; color: #8e9bb5; }
+
+/* প্রোফাইল মোডাল · ইন্টারভিউ স্টাইল */
+.modal-overlay {
+  position: fixed;
+  top: 0; left: 0; width: 100%; height: 100%;
+  background: rgba(0,0,0,0.92);
+  backdrop-filter: blur(12px);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 1000; visibility: hidden; opacity: 0; transition: 0.25s ease;
+}
+.modal-overlay.active { visibility: visible; opacity: 1; }
+.profile-interview {
+  width: 100%; max-width: 440px;
+  background: rgba(18, 26, 40, 0.85);
+  backdrop-filter: blur(20px) saturate(1.4);
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  border-radius: 60px 60px 40px 40px;
+  padding: 2.4rem 1.8rem 2rem;
+  border: 1px solid rgba(183, 230, 124, 0.3);
+  box-shadow: 0 40px 80px -20px #000000ee;
+  text-align: center; transform: scale(0.95); transition: 0.3s ease;
+}
+.modal-overlay.active .profile-interview { transform: scale(1); }
+.avatar-ring { position: relative; width: 130px; height: 130px; margin: 0 auto 1rem; }
+.avatar-ring::before {
+  content: ''; position: absolute; inset: -4px; border-radius: 50%;
+  background: conic-gradient(from 0deg, #b7e67c, #ffd966, #b7e67c, #7ed957, #b7e67c);
+  padding: 3px; -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude; animation: spin-ring 6s linear infinite;
+}
+@keyframes spin-ring { to { transform: rotate(360deg); } }
+.profile-avatar { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; border: 3px solid #1a212e; }
+.profile-name {
+  font-size: 2.2rem; font-weight: 800; letter-spacing: -0.5px;
+  background: linear-gradient(135deg, #f6f9c0, #b7e67c, #7ed957);
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 0.3rem;
+}
+.badge-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem; margin: 0.2rem 0 1rem; }
+.badge-tag { font-size: 0.6rem; font-weight: 700; padding: 0.2rem 0.9rem; border-radius: 50px; text-transform: uppercase; background: #2f3b4f; color: #cdd9f0; }
+.badge-tag.vip { background: #ffb347; color: #0b0f1a; }
+.badge-tag.official { background: #4ecdc4; color: #0b0f1a; }
+
+.detail-grid .detail-item {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 10px 18px; background: rgba(255, 255, 255, 0.03); border-radius: 18px; border: 1px solid rgba(255, 255, 255, 0.05);
+}
+.detail-grid .label { font-size: 0.85rem; color: #8a9bb5; font-weight: 500; }
+.detail-grid .value { font-size: 0.9rem; color: #ffffff; font-weight: 600; }
+
+.action-buttons { display: flex; flex-direction: column; gap: 0.6rem; margin-top: 0.5rem; }
+.btn { padding: 0.75rem; border: none; border-radius: 60px; font-weight: 700; font-size: 0.95rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; }
+.btn-inbox { background: linear-gradient(135deg, #d4af37, #b7e67c); color: #0b0f1a; }
+.btn-website { background: #2c4f6e; color: white; }
+.btn-close { background: transparent; border: 1px solid #3f4b5f; color: #8a9bb5; margin-top: 0.2rem; }
+.footnote { margin-top: 20px; color: #3f4b5f; font-size: 0.7rem; border-top: 1px solid #1f2a3a; padding-top: 14px; opacity: 0.5; }
+.tip-badge { display: inline-block; background: #1f2a3a; padding: 4px 12px; border-radius: 40px; color: #b7e67c; font-size: 0.65rem; font-weight: 600; margin-bottom: 6px; border: 1px solid #7ed95733; }
+
+/* অ্যাডমিন বাটন */
+.admin-fab {
+  position: fixed; bottom: 20px; right: 20px;
+  background: radial-gradient(circle at 30% 20%, #e67e22, #b45f1b);
+  padding: 14px 22px; border: none; border-radius: 60px;
+  font-weight: bold; color: white; cursor: pointer; z-index: 200; box-shadow: 0 8px 18px black;
+}
+
+/* অ্যাডমিন প্যানেল */
+.admin-panel-container {
+  position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+  background: #0a0f1c; z-index: 10000; overflow-y: auto;
+  display: none; flex-direction: column; padding: 20px;
+}
+.admin-panel-container.active { display: flex; }
+.admin-header { display: flex; justify-content: space-between; align-items: center; background: #121a2c; padding: 16px 20px; border-radius: 40px; margin-bottom: 20px; }
+.admin-header h2 { color: #ffb347; }
+.close-admin { background: #c2412c; border: none; padding: 8px 20px; border-radius: 40px; color: white; font-weight: bold; cursor: pointer; }
+.admin-section { background: #0f1624; border-radius: 32px; padding: 18px; margin-bottom: 25px; border: 1px solid rgba(255, 255, 255, 0.05); }
+.admin-section h3 { margin-bottom: 15px; border-left: 4px solid #ffb347; padding-left: 12px; }
+.admin-input-group { display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; }
+.admin-input-group input { background: #1e2a3a; border: 1px solid #3a5670; padding: 12px 16px; border-radius: 60px; color: white; }
+.user-item-admin { background: #151e2c; border-radius: 28px; padding: 16px; margin: 12px 0; display: flex; gap: 15px; align-items: center; flex-wrap: wrap; border: 1px solid rgba(255, 255, 255, 0.03); }
+.user-avatar-admin img { width: 65px; height: 65px; border-radius: 50%; object-fit: cover; border: 2px solid #ffb347; }
+.user-info-admin { flex: 2; min-width: 250px; }
+.edit-user-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin-top: 10px; }
+.edit-user-grid input { background: #0f1824; border: 1px solid #3a5670; padding: 8px 12px; border-radius: 30px; color: white; font-size: 0.85rem; }
+.action-panel-btn { display: flex; gap: 8px; margin-top: 10px; }
+
+.toast-msg { position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%); background: #0a1424e6; backdrop-filter: blur(12px); padding: 8px 20px; border-radius: 60px; font-size: 0.8rem; z-index: 11000; pointer-events: none; border-left: 3px solid #ffb347; color: #fff; }
+.footer-note { text-align: center; font-size: 0.7rem; margin: 25px auto 15px; color: #7b8c5e; width: 94%; max-width: 600px; font-weight: 500; }
+</style>
+</head>
+<body>
+
+<!-- ========== ইউজার প্যানেল ========== -->
+<div class="user-panel" id="userPanel">
+  <div class="club-card">
+    <div class="club-header">
+      <img id="userHeaderImg" src="https://i.imgur.com/u7yH6gX.jpg">
+      <div class="club-info">
+        <h2>🙋‍♂️专⚘͜͡ᴘᵏ™᭄গান🎤 আর সুধু গান 🗣️</h2>
+        <p>imo ইভেন লিস্ট ও সময়</p>
+        <p>IMO Voice Club/Room-iD835034831</p>
+      </div>
+    </div>
+    <div class="children-section">
+      <h3>⏱️</h3>
+      <div class="children-icons" id="userChildrenContainer">লোড...</div>
+    </div>
+  </div>
+  <div class="users-list" id="userUsersContainer">
+    <div class="empty-msg">⏳ ইউজার লোড হচ্ছে...</div>
+  </div>
+</div>
+
+<div class="footer-note">
+  👑 চ্যানেলের মালিক: ⎯͢⎯⃝ʀᴊ ʜʀɪᴅᴏʏ✿⃟◦ᚐ_̶ꪜ̶ ̶<br>
+  🎙️ ইমো ওল্ড অ্যাসিস্ট্যান্ট | 📢 ভয়েস ক্লাব ইভেন্ট চ্যানেল | 🕒 সকল ইভেন্ট ও সময়ের নির্ভরযোগ্য তথ্য
+</div>
+
+<button class="admin-fab" id="openAdminBtn">🔐 অ্যাডমিন প্যানেল</button>
+
+<!-- ================================================================
+     ইউজার ইন্টারভিউ মোডাল (মেইন পেজ পপআপ)
+     ================================================================ -->
+<div class="modal-overlay" id="profileModal">
+  <div class="profile-interview">
+    <div class="avatar-ring">
+      <img class="profile-avatar" id="modalUserImg" src="">
+    </div>
+    <div class="profile-name" id="modalUserName">---</div>
+    <div class="badge-row" id="modalBadgeRow">
+      <span class="badge-tag vip">VIP</span>
+      <span class="badge-tag official">Official</span>
+    </div>
+
+    <div class="detail-grid" style="display: flex; flex-direction: column; gap: 0.6rem; margin: 1.2rem 0 1.5rem;">
+      <div class="detail-item">
+        <span class="label">🆔 imo iD</span>
+        <span class="value" id="modalImoId">—</span>
+      </div>
+      <div class="detail-item">
+        <span class="label">🌍 অবস্থান</span>
+        <span class="value" id="modalLocation">—</span>
+      </div>
+      <div class="detail-item">
+        <span class="label">⏱️ সময়</span>
+        <span class="value" id="modalUserTime">—</span>
+      </div>
+    </div>
+
+    <div class="action-buttons">
+      <button class="btn btn-inbox" id="modalInboxBtn">💬 ইনবক্স খুলুন</button>
+      <button class="btn btn-website" id="modalWebsiteBtn">🌐 ওয়েবসাইট ভিজিট</button>
+      <button class="btn btn-close" id="closeModalBtn">✕ বন্ধ করুন</button>
+    </div>
+
+    <div class="footnote">
+      <span class="tip-badge">✦ প্রোফাইল ডিটেইল</span><br>
+      শুধুমাত্র এই ইউজারের তথ্য · ইন্টারভিউ ভিউ
+    </div>
+  </div>
+</div>
+
+<!-- ========== অ্যাডমিন প্যানেল ========== -->
+<div class="admin-panel-container" id="adminPanelContainer">
+  <div class="admin-header">
+    <h2>🎛️ অ্যাডমিন কন্ট্রোল প্যানেল (আপগ্রেডেড)</h2>
+    <button class="close-admin" id="closeAdminPanelBtn">✖ বন্ধ করুন</button>
+  </div>
+  
+  <div class="admin-section">
+    <h3>📸 ১. ক্লাব হেডার ছবি ও গ্লোবাল ওয়েবসাইট লিংক</h3>
+    <div class="admin-input-group">
+      <input type="text" id="adminHeaderUrl" placeholder="হেডার ছবির URL">
+      <input type="text" id="adminWebsiteUrl" placeholder="গ্লোবাল ওয়েবসাইট ইউআরএল (যেমন: https://...)">
+      <button id="updateHeaderAdminBtn">⚙️ গ্লোবাল কনফিগ আপডেট</button>
+    </div>
+  </div>
+  
+  <div class="admin-section">
+    <h3>👶 ২. টাইমস্ট্যাম্প গ্যালারি ইমেজ</h3>
+    <div class="admin-input-group">
+      <input type="text" id="adminChildUrl" placeholder="ছবির URL">
+      <button id="addChildAdminBtn">➕ যোগ করুন</button>
+      <button id="clearAllChildrenBtn" class="danger-btn">🗑️ সব মুছুন</button>
+    </div>
+    <div id="adminChildrenList">লোডিং...</div>
+  </div>
+  
+  <div class="admin-section">
+    <h3>👥 ৩. আপগ্রেডেড ইউজার তালিকা (নতুন ফিল্ড সহ)</h3>
+    <div class="admin-input-group" style="background: rgba(255,255,255,0.02); padding: 15px; border-radius: 20px;">
+      <h4 style="color:#7ED957; margin-bottom:10px;">📤 নতুন ইউজার যুক্ত করুন</h4>
+      <input type="text" id="newUserName" placeholder="ইউজারের নাম">
+      <input type="text" id="newUserImoId" placeholder="imo iD (যেমন: 348440733)">
+      <input type="text" id="newUserLocation" placeholder="অবস্থান / কান্ট্রি (যেমন: ঢাকা, বাংলাদেশ)">
+      <input type="text" id="newUserTime" placeholder="সময় (ফাঁকা রাখলে বর্তমান সময় বসবে)">
+      <input type="text" id="newUserPhoto" placeholder="প্রোফাইল ছবির URL">
+      <input type="text" id="newUserInboxUrl" placeholder="ইনবক্স ইউআরএল (https://s.imoim.net/...)">
+      <button id="submitNewUserAdminBtn" style="background:#7ED957; color:#0b0f1a;">📤 নতুন ইউজার সাবমিট</button>
+      <button id="resetDemoUsersBtn" class="danger-btn">ডিফল্ট রিসেট</button>
+    </div>
+    <div id="adminUsersList" style="margin-top:20px;">লোড হচ্ছে ইউজার তালিকা...</div>
+  </div>
+</div>
+
+<script>
+  // ========== নতুন Firebase কনফিগ ==========
+  const firebaseConfig = {
+    apiKey: "AIzaSyDdbgBL2jBvaWkwsVbLsOvP26e8teBREos",
+    authDomain: "system-dd601.firebaseapp.com",
+    databaseURL: "https://system-dd601-default-rtdb.firebaseio.com",
+    projectId: "system-dd601",
+    storageBucket: "system-dd601.firebasestorage.app",
+    messagingSenderId: "622472744695",
+    appId: "1:622472744695:android:debcea22f0be951b1ecdf2"
+  };
+  
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.database();
+  
+  const headerRef = db.ref("config/headerPicture");
+  const websiteUrlRef = db.ref("config/websiteUrl");
+  const childrenRef = db.ref("childrenImages");
+  const usersRef = db.ref("usersList");
+  
+  // DOM Elements
+  const userHeaderImg = document.getElementById("userHeaderImg");
+  const userChildrenContainer = document.getElementById("userChildrenContainer");
+  const userUsersContainer = document.getElementById("userUsersContainer");
+  const adminHeaderUrl = document.getElementById("adminHeaderUrl");
+  const adminWebsiteUrl = document.getElementById("adminWebsiteUrl");
+  const adminChildrenList = document.getElementById("adminChildrenList");
+  const adminUsersList = document.getElementById("adminUsersList");
+
+  let globalWebsiteUrl = "https://s.imoim.net/91UJSO";
+  
+  function showToast(msg) {
+    let old = document.querySelector(".toast-msg");
+    if(old) old.remove();
+    let div = document.createElement("div");
+    div.className = "toast-msg";
+    div.innerText = msg;
+    document.body.appendChild(div);
+    setTimeout(() => div.remove(), 2500);
+  }
+  
+  function escapeHtml(str) { 
+    if(!str) return ""; 
+    return str.replace(/[&<>]/g, m => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;' }[m])); 
+  }
+  
+  // গ্লোবাল ডাটা সিঙ্ক (হেডার ও ওয়েবসাইট)
+  headerRef.on("value", snap => { let url = snap.val(); if(url) userHeaderImg.src = url; adminHeaderUrl.value = url || ""; });
+  websiteUrlRef.on("value", snap => { let url = snap.val(); if(url) { globalWebsiteUrl = url; adminWebsiteUrl.value = url; } });
+  
+  // বাচ্চাদের ছবি মডিউল
+  childrenRef.on("value", snap => {
+    let data = snap.val();
+    if(!data) { userChildrenContainer.innerHTML = "<div>কোনো ছবি নেই</div>"; adminChildrenList.innerHTML = "<div>কোনো ছবি নেই</div>"; return; }
+    let items = Object.entries(data).map(([key, value]) => ({ key, ...value }));
+    let userHtml = "", adminHtml = `<div style="display:flex; flex-wrap:wrap; gap:12px;">`;
+    
+    items.forEach(child => {
+      let img = child.imageUrl;
+      userHtml += `<img src="${img}" onerror="this.src='https://randomuser.me/api/portraits/lego/1.jpg'">`;
+      adminHtml += `<div style="text-align:center; background:#1e2a3a; padding:8px; border-radius:15px;"><img src="${img}" width="50" height="50" style="border-radius:50%; object-fit:cover;"><button class="del-child-btn" data-key="${child.key}" style="display:block; margin-top:5px; background:#aa2e1e; font-size:11px; padding:3px 8px;">মুছুন</button></div>`;
+    });
+    adminHtml += `</div>`;
+    userChildrenContainer.innerHTML = userHtml;
+    adminChildrenList.innerHTML = adminHtml;
+    
+    document.querySelectorAll(".del-child-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        let key = btn.getAttribute("data-key");
+        if(confirm("ছবিটি গ্যালারি থেকে মুছে ফেলবেন?")) childrenRef.child(key).remove().then(() => showToast("ছবি মুছে ফেলা হয়েছে"));
+      });
+    });
+  });
+  
+  // ডাইনামিক ইউজার রেন্ডারিং (মেইন পেজ + অ্যাডমিন কন্ট্রোল)
+  usersRef.on("value", snap => {
+    let users = snap.val();
+    if(!users) { 
+      userUsersContainer.innerHTML = "<div class='empty-msg'>কোনো ইউজার নেই</div>"; 
+      adminUsersList.innerHTML = "<div>কোনো ইউজার তালিকা খালি</div>"; 
+      return; 
+    }
+    let arr = Object.entries(users).map(([dbKey, u]) => ({ dbKey, ...u }));
+    arr.sort((a,b) => (b.timestamp||0) - (a.timestamp||0));
+    
+    let userHtml = "";
+    let adminHtml = "";
+    
+    for(let u of arr) {
+      let nameSafe = escapeHtml(u.name || "নামহীন");
+      let timeSafe = escapeHtml(u.time || "সময় নেই");
+      let photoSafe = u.photoUrl || "https://i.pravatar.cc/150";
+      let imoIdSafe = escapeHtml(u.imoId || "—");
+      let locationSafe = escapeHtml(u.location || "বাংলাদেশ");
+      let inboxUrlSafe = escapeHtml(u.inboxUrl || "");
+      
+      // মেইন পেজ ইউজার লিস্ট
+      userHtml += `
+        <div class="user-card" data-name="${nameSafe}" data-photo="${photoSafe}" data-time="${timeSafe}" data-location="${locationSafe}" data-imoid="${imoIdSafe}" data-inboxurl="${inboxUrlSafe}">
+          <img src="${photoSafe}" onerror="this.src='https://i.pravatar.cc/150'">
+          <div class="user-info">
+            <div class="user-name"><span class="king-name">👑 ${nameSafe}</span></div>
+            <div class="user-time">🕒 ${timeSafe}</div>
+          </div>
+        </div>`;
+        
+      // অ্যাডমিন কন্ট্রোল প্যানেল রেন্ডার (সবগুলো এডিটেবল ইনপুট বক্স সহ)
+      adminHtml += `
+        <div class="user-item-admin" data-dbkey="${u.dbKey}">
+          <div class="user-avatar-admin"><img src="${photoSafe}" onerror="this.src='https://i.pravatar.cc/150'"></div>
+          <div class="user-info-admin">
+            <strong style="color:#ffd966; font-size:1.1rem;">${nameSafe}</strong> (iD: ${imoIdSafe})
+            <div class="edit-user-grid">
+              <div><small style="color:#aaa;">নাম:</small><br><input type="text" class="edit-name" value="${nameSafe}"></div>
+              <div><small style="color:#aaa;">imo iD:</small><br><input type="text" class="edit-imoid" value="${imoIdSafe}"></div>
+              <div><small style="color:#aaa;">অবস্থান:</small><br><input type="text" class="edit-location" value="${locationSafe}"></div>
+              <div><small style="color:#aaa;">সময়:</small><br><input type="text" class="edit-time" value="${timeSafe}"></div>
+              <div><small style="color:#aaa;">ফটো URL:</small><br><input type="text" class="edit-photo" value="${photoSafe}"></div>
+              <div><small style="color:#aaa;">ইনবক্স লিংক:</small><br><input type="text" class="edit-inboxurl" value="${inboxUrlSafe}"></div>
+            </div>
+            <div class="action-panel-btn">
+              <button class="save-user" data-dbkey="${u.dbKey}" style="background:#27ae60;">💾 সেভ করুন</button>
+              <button class="delete-user" data-dbkey="${u.dbKey}" style="background:#c0392b;">🗑️ ডিলিট</button>
+            </div>
+          </div>
+        </div>`;
+    }
+    
+    userUsersContainer.innerHTML = userHtml;
+    adminUsersList.innerHTML = adminHtml;
+    
+    // মেইন পেজের প্রোফাইল পপআপ ইভেন্ট
+    document.querySelectorAll(".user-card").forEach(card => {
+      card.addEventListener("click", () => {
+        const name = card.getAttribute("data-name");
+        const photo = card.getAttribute("data-photo");
+        const time = card.getAttribute("data-time");
+        const location = card.getAttribute("data-location");
+        const imoId = card.getAttribute("data-imoid");
+        const inboxUrl = card.getAttribute("data-inboxurl");
+        
+        document.getElementById("modalUserImg").src = photo;
+        document.getElementById("modalUserName").innerText = name;
+        document.getElementById("modalImoId").innerText = imoId;
+        document.getElementById("modalLocation").innerText = location;
+        document.getElementById("modalUserTime").innerText = time;
+        
+        // ডাইনামিক ইনবক্স বাটন ট্রিগার
+        document.getElementById("modalInboxBtn").onclick = () => {
+          if(inboxUrl && inboxUrl.trim() !== "") {
+            window.open(inboxUrl, '_blank');
+            showToast('💬 ইনবক্স খোলা হচ্ছে...');
+          } else {
+            showToast('❌ এই ইউজারের ইনবক্স লিংক দেওয়া নেই!');
+          }
+        };
+        
+        document.getElementById("profileModal").classList.add("active");
+        document.body.style.overflow = 'hidden';
+      });
+    });
+    
+    // অ্যাডমিন সেভ বাটন প্রসেস
+    document.querySelectorAll(".save-user").forEach(btn => {
+      btn.addEventListener("click", () => {
+        let dbKey = btn.getAttribute("data-dbkey");
+        let parent = btn.closest(".user-item-admin");
+        
+        let uName = parent.querySelector(".edit-name").value.trim();
+        let uImoId = parent.querySelector(".edit-imoid").value.trim();
+        let uLocation = parent.querySelector(".edit-location").value.trim();
+        let uTime = parent.querySelector(".edit-time").value.trim();
+        let uPhoto = parent.querySelector(".edit-photo").value.trim();
+        let uInboxUrl = parent.querySelector(".edit-inboxurl").value.trim();
+        
+        if(!uName) return showToast("নাম অবশ্যই দিতে হবে!");
+        
+        usersRef.child(dbKey).update({
+          name: uName,
+          imoId: uImoId,
+          location: uLocation,
+          time: uTime,
+          photoUrl: uPhoto,
+          inboxUrl: uInboxUrl
+        }).then(() => showToast("ইউজার তথ্য সফলভাবে আপডেট হয়েছে! 💾"));
+      });
+    });
+    
+    // অ্যাডমিন ডিলিট বাটন প্রসেস
+    document.querySelectorAll(".delete-user").forEach(btn => {
+      btn.addEventListener("click", () => {
+        let dbKey = btn.getAttribute("data-dbkey");
+        if(confirm("এই ইউজারটিকে ডাটাবেস থেকে ডিলিট করতে চান?")) {
+          usersRef.child(dbKey).remove().then(() => showToast("ইউজার ডিলিট করা হয়েছে"));
+        }
+      });
+    });
+  });
+  
+  // মেইন পেজ বাটন ইভেন্ট
+  document.getElementById("closeModalBtn").onclick = () => {
+    document.getElementById("profileModal").classList.remove("active");
+    document.body.style.overflow = '';
+  };
+  document.getElementById("modalWebsiteBtn").onclick = () => {
+    window.open(globalWebsiteUrl, '_blank');
+    showToast('🌐 ওয়েবসাইটে যাচ্ছেন...');
+  };
+  
+  // অ্যাডমিন প্যানেল সিকিউরিটি লক ও পিন ও ভিউ ট্র্রিগার
+  document.getElementById("openAdminBtn").onclick = () => {
+    let pin = prompt("অ্যাডমিন পিন কোড প্রদান করুন:");
+    if(pin === "1234") {
+      document.getElementById("adminPanelContainer").classList.add("active");
+    } else {
+      showToast("ভুল পিন কোড! অ্যাক্সেস রিফিউজড।");
+    }
+  };
+  document.getElementById("closeAdminPanelBtn").onclick = () => document.getElementById("adminPanelContainer").classList.remove("active");
+  
+  // গ্লোবাল কনফিগ সেটআপ
+  document.getElementById("updateHeaderAdminBtn").onclick = () => {
+    let hUrl = adminHeaderUrl.value.trim();
+    let wUrl = adminWebsiteUrl.value.trim();
+    if(hUrl) headerRef.set(hUrl);
+    if(wUrl) websiteUrlRef.set(wUrl);
+    showToast("⚙️ গ্লোবাল কনফিগ সফলভাবে আপডেট হয়েছে!");
+  };
+  
+  // টাইমস্ট্যাম্প গ্যালারিতে ছবি যোগ
+  document.getElementById("addChildAdminBtn").onclick = () => {
+    let url = document.getElementById("adminChildUrl").value.trim();
+    if(!url) return showToast("ছবির ইউআরএল দিন");
+    childrenRef.push({ imageUrl: url, timestamp: Date.now() });
+    document.getElementById("adminChildUrl").value = "";
+    showToast("ছবি গ্যালারিতে যুক্ত হয়েছে");
+  };
+  document.getElementById("clearAllChildrenBtn").onclick = () => {
+    if(confirm("গ্যালারির সব ছবি একবারে মুছে ফেলতে চান?")) childrenRef.remove();
+  };
+  
+  // নতুন ইউজার সাবমিট প্রসেস (অ্যাডমিন ফর্ম থেকে)
+  document.getElementById("submitNewUserAdminBtn").onclick = () => {
+    let name = document.getElementById("newUserName").value.trim();
+    let imoId = document.getElementById("newUserImoId").value.trim();
+    let location = document.getElementById("newUserLocation").value.trim();
+    let time = document.getElementById("newUserTime").value.trim();
+    let photo = document.getElementById("newUserPhoto").value.trim();
+    let inboxUrl = document.getElementById("newUserInboxUrl").value.trim();
+    
+    if(!name) return showToast("নামের ঘরটি পূরণ করুন!");
+    if(!photo) photo = "https://i.pravatar.cc/150?img=" + Math.floor(Math.random() * 70 + 1);
+    if(!time) {
+      let d = new Date();
+      time = d.toLocaleString('bn-BD', { hour: '2-digit', minute: '2-digit', hour12: true });
+    }
+    if(!location) location = "বাংলাদেশ";
+    
+    usersRef.push({
+      name: name,
+      imoId: imoId || "—",
+      location: location,
+      time: time,
+      photoUrl: photo,
+      inboxUrl: inboxUrl,
+      timestamp: Date.now()
+    }).then(() => {
+      showToast(`✨ ${name} সফলভাবে সাবমিট হয়েছে`);
+      document.getElementById("newUserName").value = "";
+      document.getElementById("newUserImoId").value = "";
+      document.getElementById("newUserLocation").value = "";
+      document.getElementById("newUserTime").value = "";
+      document.getElementById("newUserPhoto").value = "";
+      document.getElementById("newUserInboxUrl").value = "";
+    });
+  };
+  
+  // ডেমো ইউজার রিসেট
+  document.getElementById("resetDemoUsersBtn").onclick = () => {
+    if(confirm("রিসেট করলে ডাটাবেজে স্যাম্পল ডেমো ইউজার লোড হবে। ব্যাকআপ ডাটা মুছে যাবে। নিশ্চিত?")) {
+      usersRef.set({
+        demo_1: {
+          name: "সাকিব আল হাসান",
+          imoId: "348440733",
+          location: "ঢাকা, বাংলাদেশ",
+          time: "আজ ০৭:১০ PM",
+          photoUrl: "https://randomuser.me/api/portraits/men/32.jpg",
+          inboxUrl: "https://s.imoim.net/ltUDeu?ISCI=011102",
+          timestamp: Date.now()
+        }
+      }).then(() => showToast("ডেমো ডেটাবেজ রিসেট সম্পন্ন!"));
+    }
+  };
+  
+  // ইনিশিয়াল ডাটা চেক ও ডিফল্ট সীড
+  headerRef.once("value", s => { if(!s.val()) headerRef.set("https://i.imgur.com/u7yH6gX.jpg"); });
+  websiteUrlRef.once("value", s => { if(!s.val()) websiteUrlRef.set("https://s.imoim.net/91UJSO"); });
+  childrenRef.once("value", s => { if(!s.exists()) childrenRef.set({ sample: { imageUrl: "https://randomuser.me/api/portraits/lego/1.jpg", timestamp: Date.now() } }); });
+</script>
+
+</body>
+  </html>
